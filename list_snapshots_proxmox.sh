@@ -1,4 +1,3 @@
-#!/usr/bin/env bash
 set -euo pipefail
 
 python3 - "$@" <<'PY'
@@ -38,32 +37,46 @@ for n in nodes:
         for s in snaps:
             if s.get("name") == "current":
                 continue
+
             sname = s.get("name", "-")
             desc = s.get("description", "-")
             st = s.get("snaptime")
+
             if st:
                 try:
-                    date = datetime.datetime.fromtimestamp(int(st)).strftime("%Y-%m-%d %H:%M:%S")
+                    ts = int(st)
+                    date = datetime.datetime.fromtimestamp(ts).strftime("%Y-%m-%d %H:%M:%S")
                 except Exception:
-                    date = str(st)
+                    ts = 0
+                    date = "-"
             else:
+                ts = 0
                 date = "-"
 
-            rows.append([node, str(vmid), vmname, date, sname, desc])
+            # on garde ts pour le tri
+            rows.append([ts, node, str(vmid), vmname, date, sname, desc])
+
+# === TRI PAR DATE CROISSANTE ===
+rows.sort(key=lambda x: x[0])
 
 if rows:
     headers = ["Node", "VMID", "VM Name", "Snapshot Date", "Snapshot Name", "Description"]
-    rows.insert(0, headers)
+    table = [headers]
 
-    # Largeur max de chaque colonne
-    col_widths = [max(len(str(r[i])) for r in rows) for i in range(len(headers))]
+    for r in rows:
+        table.append(r[1:])  # on enlève le timestamp interne
 
-    for idx, r in enumerate(rows):
-        line = " | ".join(str(r[i]).ljust(col_widths[i]) for i in range(len(headers)))
+    # Largeur des colonnes
+    col_widths = [max(len(str(row[i])) for row in table) for i in range(len(headers))]
+
+    for idx, row in enumerate(table):
+        line = " | ".join(str(row[i]).ljust(col_widths[i]) for i in range(len(headers)))
         print(line)
-        if idx == 0:  # ligne séparatrice après l'entête
+        if idx == 0:
             sep = "-+-".join("-" * col_widths[i] for i in range(len(headers)))
             print(sep)
 else:
     print("Aucun snapshot trouvé sur le cluster.")
 PY
+
+
